@@ -5,6 +5,7 @@ defmodule AivPlantDoctor.Knowledge do
   """
 
   import Ecto.Changeset, only: [add_error: 3, get_field: 2]
+  import Ecto.Query
 
   alias AivPlantDoctor.Knowledge.{
     Condition,
@@ -80,6 +81,248 @@ defmodule AivPlantDoctor.Knowledge do
          {:ok, changeset} <- require_trusted_source(changeset, :status, :published) do
       Repo.insert(changeset)
     end
+  end
+
+  def search_knowledge(params) when is_map(params) do
+    with {:ok, filters} <- normalize_search_params(params) do
+      results =
+        supported_knowledge_query()
+        |> apply_search_filters(filters)
+        |> Repo.all()
+        |> Enum.map(&serialize_crop_condition/1)
+
+      outcome =
+        cond do
+          results != [] -> :found
+          map_size(filters) > 0 -> :uncertain
+          true -> :no_results
+        end
+
+      {:ok, %{outcome: outcome, results: results}}
+    end
+  end
+
+  def search_knowledge(_params), do: {:error, :invalid_params}
+
+  defp normalize_search_params(params) do
+    Enum.reduce_while(
+      [{"query", :query}, {"crop", :crop}, {"condition", :condition}],
+      {:ok, %{}},
+      fn {key, field}, {:ok, filters} ->
+        case Map.get(params, key, Map.get(params, String.to_existing_atom(key))) do
+          nil ->
+            {:cont, {:ok, filters}}
+
+          value when is_binary(value) ->
+            value = String.trim(value)
+
+            cond do
+              value == "" ->
+                {:cont, {:ok, filters}}
+
+              String.length(value) > 120 ->
+                {:halt, {:error, :invalid_params}}
+
+              true ->
+                {:cont, {:ok, Map.put(filters, field, value)}}
+            end
+
+          _ ->
+            {:halt, {:error, :invalid_params}}
+        end
+      end
+    )
+    |> case do
+      {:ok, filters} ->
+        normalize_kind(params, filters)
+
+      error ->
+        error
+    end
+  end
+
+  defp normalize_kind(params, filters) do
+    case Map.get(params, "kind", Map.get(params, :kind)) do
+      nil ->
+        {:ok, filters}
+
+      kind when kind in ["pest", "disease", :pest, :disease] ->
+        {:ok, Map.put(filters, :kind, to_string(kind))}
+
+      _ ->
+        {:error, :invalid_params}
+    end
+  end
+
+  defp supported_knowledge_query do
+    recommendation_query =
+      from recommendation in Recommendation,
+        join: recommendation_source in assoc(recommendation, :source),
+        where: recommendation.status == :published,
+        where: recommendation_source.status == :trusted,
+        preload: [source: recommendation_source]
+
+    condition_symptom_query =
+      from condition_symptom in ConditionSymptom,
+        join: symptom_source in assoc(condition_symptom, :source),
+        where: condition_symptom.evidence_status == :verified,
+        where: symptom_source.status == :trusted,
+        preload: [:symptom, source: symptom_source]
+
+    from crop_condition in CropCondition,
+      as: :crop_condition,
+      join: crop in assoc(crop_condition, :crop),
+      as: :crop,
+      join: crop_source in assoc(crop, :source),
+      join: condition in assoc(crop_condition, :condition),
+      as: :condition,
+      join: condition_source in assoc(condition, :source),
+      join: support_source in assoc(crop_condition, :source),
+      where: crop_condition.status == :supported,
+      where: crop.approval_status == :approved,
+      where: crop_source.status == :trusted,
+      where: condition.approval_status == :approved,
+      where: condition_source.status == :trusted,
+      where: support_source.status == :trusted,
+      preload: [
+        crop: [:aliases, :source],
+        condition: [:source, condition_symptoms: ^condition_symptom_query],
+        source: [],
+        recommendations: ^recommendation_query
+      ]
+  end
+
+  defp apply_search_filters(query, filters) do
+    Enum.reduce(filters, query, fn
+      {:query, value}, query ->
+        pattern = search_pattern(value)
+
+        where(
+          query,
+          [crop: crop, condition: condition],
+          ilike(crop.name, ^pattern) or
+            ilike(crop.scientific_name, ^pattern) or
+            ilike(condition.name, ^pattern) or
+            exists(
+              from crop_alias in CropAlias,
+                where: crop_alias.crop_id == parent_as(:crop).id,
+                where: ilike(crop_alias.alias_name, ^pattern)
+            ) or
+            exists(
+              from condition_symptom in ConditionSymptom,
+                join: symptom in assoc(condition_symptom, :symptom),
+                join: source in assoc(condition_symptom, :source),
+                where: condition_symptom.condition_id == parent_as(:condition).id,
+                where: condition_symptom.evidence_status == :verified,
+                where: source.status == :trusted,
+                where: ilike(symptom.name, ^pattern) or ilike(symptom.description, ^pattern)
+            ) or
+            exists(
+              from recommendation in Recommendation,
+                join: source in assoc(recommendation, :source),
+                where: recommendation.crop_condition_id == parent_as(:crop_condition).id,
+                where: recommendation.status == :published,
+                where: source.status == :trusted,
+                where: ilike(recommendation.guidance, ^pattern)
+            )
+        )
+
+      {:crop, value}, query ->
+        pattern = search_pattern(value)
+
+        where(
+          query,
+          [crop: crop],
+          ilike(crop.name, ^pattern) or
+            ilike(crop.scientific_name, ^pattern) or
+            exists(
+              from crop_alias in CropAlias,
+                where: crop_alias.crop_id == parent_as(:crop).id,
+                where: ilike(crop_alias.alias_name, ^pattern)
+            )
+        )
+
+      {:condition, value}, query ->
+        pattern = search_pattern(value)
+        where(query, [condition: condition], ilike(condition.name, ^pattern))
+
+      {:kind, value}, query ->
+        where(query, [condition: condition], condition.kind == ^String.to_existing_atom(value))
+    end)
+  end
+
+  defp search_pattern(value) do
+    escaped =
+      value
+      |> String.replace("\\", "\\\\")
+      |> String.replace("%", "\\%")
+      |> String.replace("_", "\\_")
+
+    "%#{escaped}%"
+  end
+
+  defp serialize_crop_condition(crop_condition) do
+    %{
+      status: "supported",
+      review: review_provenance(crop_condition),
+      crop: %{
+        name: crop_condition.crop.name,
+        scientific_name: crop_condition.crop.scientific_name,
+        approval_status: "approved",
+        aliases:
+          Enum.map(crop_condition.crop.aliases, fn crop_alias ->
+            %{name: crop_alias.alias_name, ambiguity_note: crop_alias.ambiguity_note}
+          end),
+        review: review_provenance(crop_condition.crop),
+        source: serialize_source(crop_condition.crop.source)
+      },
+      condition: %{
+        name: crop_condition.condition.name,
+        kind: Atom.to_string(crop_condition.condition.kind),
+        approval_status: "approved",
+        review: review_provenance(crop_condition.condition),
+        source: serialize_source(crop_condition.condition.source)
+      },
+      symptoms:
+        Enum.map(crop_condition.condition.condition_symptoms, fn association ->
+          %{
+            name: association.symptom.name,
+            description: association.symptom.description,
+            evidence_status: Atom.to_string(association.evidence_status),
+            review: review_provenance(association),
+            source: serialize_source(association.source)
+          }
+        end),
+      recommendations:
+        Enum.map(crop_condition.recommendations, fn recommendation ->
+          %{
+            kind: Atom.to_string(recommendation.kind),
+            guidance: recommendation.guidance,
+            status: Atom.to_string(recommendation.status),
+            review: review_provenance(recommendation),
+            source: serialize_source(recommendation.source)
+          }
+        end)
+    }
+  end
+
+  defp review_provenance(record) do
+    %{
+      reviewed_by: record.reviewed_by,
+      reviewed_at: record.reviewed_at
+    }
+  end
+
+  defp serialize_source(source) do
+    %{
+      title: source.title,
+      publisher: source.publisher,
+      citation: source.citation,
+      url: source.url,
+      status: Atom.to_string(source.status),
+      trusted_by: source.trusted_by,
+      trusted_at: source.trusted_at
+    }
   end
 
   defp require_trusted_source(changeset, status_field, required_status) do

@@ -28,6 +28,13 @@ stored as diagnoses. Records can be approved, verified, supported, or published
 only with a trusted source and reviewer provenance. No unreviewed catalog data
 is seeded by the schema.
 
+The JSON endpoint `GET /api/knowledge/search` accepts optional `query`, `crop`,
+`condition`, and `kind` (`pest` or `disease`) filters. Results include only
+supported crop-condition links and verified symptoms, with published
+recommendations and their source/review provenance. A filtered query with no
+reviewed match returns `outcome: "uncertain"` and no recommendations; this is
+not a diagnosis.
+
 ## Status
 Proposed / development planning
 

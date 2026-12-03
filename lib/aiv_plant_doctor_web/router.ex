@@ -14,16 +14,17 @@ defmodule AivPlantDoctorWeb.Router do
     plug :accepts, ["json"]
   end
 
+  scope "/api", AivPlantDoctorWeb do
+    pipe_through :api
+
+    get "/knowledge/search", KnowledgeController, :search
+  end
+
   scope "/", AivPlantDoctorWeb do
     pipe_through :browser
 
     get "/", PageController, :home
   end
-
-  # Other scopes may use custom stacks.
-  # scope "/api", AivPlantDoctorWeb do
-  #   pipe_through :api
-  # end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development
   if Application.compile_env(:aiv_plant_doctor, :dev_routes) do
