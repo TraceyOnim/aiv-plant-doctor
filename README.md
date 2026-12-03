@@ -19,6 +19,15 @@ AIV Plant Doctor is a mobile-friendly agricultural decision-support platform tha
 - PyTorch
 - Docker
 
+## Agronomic knowledge model
+
+Knowledge records distinguish crop identities and aliases, pest or disease
+conditions, observable symptoms, and crop-specific prevention or management
+recommendations. Support and evidence links remain explicit; symptoms are not
+stored as diagnoses. Records can be approved, verified, supported, or published
+only with a trusted source and reviewer provenance. No unreviewed catalog data
+is seeded by the schema.
+
 ## Status
 Proposed / development planning
 
