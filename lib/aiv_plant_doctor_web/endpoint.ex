@@ -46,6 +46,7 @@ defmodule AivPlantDoctorWeb.Endpoint do
   plug Plug.Parsers,
     parsers: [:urlencoded, :multipart, :json],
     pass: ["*/*"],
+    length: 5_500_000,
     json_decoder: Phoenix.json_library()
 
   plug Plug.MethodOverride

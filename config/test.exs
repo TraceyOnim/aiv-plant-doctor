@@ -22,6 +22,14 @@ config :aiv_plant_doctor, AivPlantDoctorWeb.Endpoint,
   secret_key_base: "u8vEcCwsDW5fDqa+aXBI36VZBFTWRL+jx2biCOymQ2/Z4EsKHodQhu0yK1KCPZ2g",
   server: false
 
+config :aiv_plant_doctor, :image_storage,
+  adapter: AivPlantDoctor.Uploads.Storage.Local,
+  opts: [
+    directory:
+      System.get_env("UPLOADS_DIR_TEST") ||
+        Path.join(System.tmp_dir!(), "aiv_plant_doctor_test_uploads")
+  ]
+
 # In test we don't send emails
 config :aiv_plant_doctor, AivPlantDoctor.Mailer, adapter: Swoosh.Adapters.Test
 

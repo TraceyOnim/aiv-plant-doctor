@@ -35,6 +35,25 @@ recommendations and their source/review provenance. A filtered query with no
 reviewed match returns `outcome: "uncertain"` and no recommendations; this is
 not a diagnosis.
 
+## Image upload and storage
+
+`POST /api/uploads` accepts multipart fields `image` and `consent=true`.
+Only structurally validated JPEG and PNG images up to 5 MB are accepted; the
+stored content type is determined from the file bytes, not its submitted name
+or content type. The response includes an opaque upload ID and one-time bearer
+token; retrieve the image with `GET /api/uploads/:id` and the
+`X-Upload-Token` header. The token is returned only at upload time and only its
+hash is persisted. Upload metadata excludes the original filename and records
+only storage key, content type, size, consent time, and token hash.
+
+Development and tests use a private local adapter under the system temporary
+directory (override with `UPLOADS_DIR` or `UPLOADS_DIR_TEST`). Production has
+no default image-storage adapter: configure a private S3-compatible adapter
+implementing `AivPlantDoctor.Uploads.Storage` before enabling uploads. Obtain
+the farmer's informed consent before upload, keep image bytes and storage keys
+and bearer tokens out of logs, and enforce case-level authorization around
+retrieval before deploying these endpoints to farmers.
+
 ## Status
 Proposed / development planning
 

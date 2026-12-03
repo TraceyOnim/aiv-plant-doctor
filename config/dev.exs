@@ -55,6 +55,13 @@ config :aiv_plant_doctor, AivPlantDoctorWeb.Endpoint,
 # Enable dev routes for dashboard and mailbox
 config :aiv_plant_doctor, dev_routes: true
 
+config :aiv_plant_doctor, :image_storage,
+  adapter: AivPlantDoctor.Uploads.Storage.Local,
+  opts: [
+    directory:
+      System.get_env("UPLOADS_DIR") || Path.join(System.tmp_dir!(), "aiv_plant_doctor_uploads")
+  ]
+
 # Do not include metadata nor timestamps in development logs
 config :logger, :default_formatter, format: "[$level] $message\n"
 
