@@ -18,6 +18,8 @@ defmodule AivPlantDoctorWeb.Router do
     pipe_through :api
 
     get "/knowledge/search", KnowledgeController, :search
+    post "/uploads", UploadsController, :create
+    get "/uploads/:id", UploadsController, :show
   end
 
   scope "/", AivPlantDoctorWeb do
