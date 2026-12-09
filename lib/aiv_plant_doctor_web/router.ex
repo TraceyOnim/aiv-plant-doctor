@@ -27,6 +27,7 @@ defmodule AivPlantDoctorWeb.Router do
     pipe_through :browser
 
     get "/", PageController, :home
+    post "/diagnose", PageController, :diagnose
   end
 
   # Enable LiveDashboard and Swoosh mailbox preview in development

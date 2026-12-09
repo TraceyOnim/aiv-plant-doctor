@@ -86,7 +86,7 @@ defmodule AivPlantDoctor.Diagnosis do
     if crop_condition do
       supported_result(crop_condition)
     else
-      uncertain_result(crop_name)
+      {:ok, uncertain_result(crop_name)}
     end
   end
 
