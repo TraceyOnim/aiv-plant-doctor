@@ -20,6 +20,7 @@ defmodule AivPlantDoctorWeb.Router do
     get "/knowledge/search", KnowledgeController, :search
     post "/uploads", UploadsController, :create
     get "/uploads/:id", UploadsController, :show
+    post "/diagnoses", DiagnosisController, :create
   end
 
   scope "/", AivPlantDoctorWeb do
