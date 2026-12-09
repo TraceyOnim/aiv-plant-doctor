@@ -1,10 +1,49 @@
 defmodule AivPlantDoctor.KnowledgeTest do
   use AivPlantDoctor.DataCase, async: true
 
+  import Ecto.Query
+
   alias AivPlantDoctor.Knowledge
+  alias AivPlantDoctor.KnowledgeSeeds
   alias AivPlantDoctor.Knowledge.Source
+  alias AivPlantDoctor.Repo
 
   @reviewed_at ~U[2026-12-03 00:00:00Z]
+
+  describe "V1 seed data" do
+    test "imports approved crops and leaves candidate conditions deferred" do
+      assert :ok = KnowledgeSeeds.seed()
+      assert :ok = KnowledgeSeeds.seed()
+
+      approved_crops =
+        Repo.all(
+          from crop in AivPlantDoctor.Knowledge.Crop,
+            where: crop.approval_status == :approved
+        )
+
+      assert length(approved_crops) == 7
+      assert Enum.all?(approved_crops, &(&1.source_id != nil))
+
+      deferred_conditions =
+        Repo.all(
+          from condition in AivPlantDoctor.Knowledge.Condition,
+            where: condition.approval_status == :deferred
+        )
+
+      assert length(deferred_conditions) == 16
+
+      aliases =
+        Repo.all(
+          from alias in AivPlantDoctor.Knowledge.CropAlias,
+            where: alias.crop_id in ^Enum.map(approved_crops, & &1.id)
+        )
+
+      assert length(aliases) == 14
+
+      assert {:ok, %{outcome: :uncertain, results: []}} =
+               Knowledge.search_knowledge(%{"condition" => "Aphids"})
+    end
+  end
 
   describe "knowledge provenance" do
     test "trusted sources require reviewer and review date" do
