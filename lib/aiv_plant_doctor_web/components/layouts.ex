@@ -35,35 +35,23 @@ defmodule AivPlantDoctorWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <a href="/" class="flex-1 flex w-fit items-center gap-2">
-          <img src={~p"/images/logo.svg"} width="36" />
-          <span class="text-sm font-semibold">v{Application.spec(:phoenix, :vsn)}</span>
+    <header class="border-b border-emerald-100 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+      <div class="mx-auto flex max-w-6xl items-center justify-between">
+        <a href="/" class="flex items-center gap-3" aria-label="AIV Plant Doctor home">
+          <span class="grid size-10 place-items-center rounded-full bg-emerald-700 text-white">
+            <.icon name="hero-leaf" class="size-5" />
+          </span>
+          <div>
+            <p class="text-base font-bold text-emerald-950">AIV Plant Doctor</p>
+            <p class="text-xs text-emerald-700">Plant health support</p>
+          </div>
         </a>
-      </div>
-      <div class="flex-none">
-        <ul class="flex px-1 space-x-4 items-center">
-          <li>
-            <a href="https://phoenixframework.org/" class="btn btn-ghost">Website</a>
-          </li>
-          <li>
-            <a href="https://github.com/phoenixframework/phoenix" class="btn btn-ghost">GitHub</a>
-          </li>
-          <li>
-            <.theme_toggle />
-          </li>
-          <li>
-            <a href="https://phoenix.hexdocs.pm/overview.html" class="btn btn-primary">
-              Get Started <span aria-hidden="true">&rarr;</span>
-            </a>
-          </li>
-        </ul>
+        <.theme_toggle />
       </div>
     </header>
 
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
+    <main class="min-h-[calc(100vh-4.5rem)] bg-emerald-50/50 px-4 py-6 sm:px-6 sm:py-10">
+      <div class="mx-auto max-w-6xl">
         {render_slot(@inner_block)}
       </div>
     </main>
